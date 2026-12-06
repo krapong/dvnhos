@@ -79,5 +79,23 @@ class ServerTests(unittest.TestCase):
         self.assertNotIn('/var/www/html', html)
         self.assertNotIn('เว็บไซต์', html)
 
+    def test_delete_server(self):
+        self.assertEqual(self.c.post('/servers', data=self.payload).status_code, 302)
+        self.assertIn('10.0.2.99', app.configured_hosts())
+        self.assertEqual(self.c.post('/servers/10.0.2.99/delete', data={'csrf': 'bad'}).status_code, 403)
+        self.assertEqual(self.c.post('/servers/10.0.2.250/delete', data={'csrf': 'test'}).status_code, 404)
+        app.RUNNING.add('10.0.2.99')
+        try:
+            self.assertEqual(self.c.post('/servers/10.0.2.99/delete', data={'csrf': 'test'}).status_code, 302)
+            self.assertIn('10.0.2.99', app.configured_hosts())
+        finally:
+            app.RUNNING.discard('10.0.2.99')
+        self.assertEqual(self.c.post('/servers/10.0.2.99/delete', data={'csrf': 'test'}).status_code, 302)
+        self.assertNotIn('10.0.2.99', app.configured_hosts())
+        # Deleting a default host persists across init_db()
+        self.assertEqual(self.c.post('/servers/10.0.2.16/delete', data={'csrf': 'test'}).status_code, 302)
+        app.init_db()
+        self.assertNotIn('10.0.2.16', app.configured_hosts())
+
 if __name__ == '__main__':
     unittest.main()

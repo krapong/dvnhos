@@ -67,9 +67,12 @@ def init_db():
         for name, definition in [('auth_method', "TEXT NOT NULL DEFAULT 'key'"), ('password_encrypted', "TEXT NOT NULL DEFAULT ''"), ('restore_target', 'INTEGER NOT NULL DEFAULT 0')]:
             if name not in columns:
                 db.execute(f'ALTER TABLE servers ADD COLUMN {name} {definition}')
-        for host, info in DEFAULT_HOSTS.items():
-            db.execute('INSERT OR IGNORE INTO servers(host,name,databases,ssh_user,private_key) VALUES (?,?,?,?,?)',
-                       (host, info['name'], json.dumps(info['databases']), os.getenv('SSH_USER','root'), os.getenv('SSH_PRIVATE_KEY','')))
+        db.execute("CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        if not db.execute("SELECT 1 FROM app_meta WHERE key='defaults_seeded'").fetchone():
+            for host, info in DEFAULT_HOSTS.items():
+                db.execute('INSERT OR IGNORE INTO servers(host,name,databases,ssh_user,private_key) VALUES (?,?,?,?,?)',
+                           (host, info['name'], json.dumps(info['databases']), os.getenv('SSH_USER','root'), os.getenv('SSH_PRIVATE_KEY','')))
+            db.execute("INSERT INTO app_meta(key,value) VALUES ('defaults_seeded','1')")
         db.commit()
     init_security_db(connect_db)
 
@@ -370,6 +373,22 @@ def test_server(host):
                    (result,datetime.now().astimezone().isoformat(timespec='seconds'),host))
     flash(result)
     return redirect(url_for('servers',edit=host))
+
+
+@app.post('/servers/<host>/delete')
+def delete_server(host):
+    with LOCK:
+        info = configured_hosts().get(host)
+        if not info:
+            abort(404)
+        if host in RUNNING:
+            flash('กำลังสำรองข้อมูล กรุณารอให้งานเสร็จก่อนลบ')
+            return redirect(url_for('servers'))
+        with connect_db() as db:
+            db.execute('DELETE FROM servers WHERE host=?', (host,))
+    audit('server.deleted', {'host': host, 'name': info['name']})
+    flash(f"ลบเซิร์ฟเวอร์ {info['name']} ({host}) ออกจากระบบแล้ว (ประวัติการสำรองและข้อมูลบนเครื่องปลายทางยังคงอยู่)")
+    return redirect(url_for('servers'))
 
 
 register_security(app, globals())

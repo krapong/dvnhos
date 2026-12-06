@@ -4,6 +4,7 @@ import json
 import re
 import shlex
 import stat
+import zipfile
 from datetime import datetime, timezone
 from pathlib import PurePosixPath
 from flask import jsonify, request, render_template, session, flash, redirect, url_for, abort, Response, stream_with_context
@@ -137,6 +138,91 @@ def register_operations(app, ctx):
         response.headers['Content-Length'] = str(size)
         response.headers['Cache-Control'] = 'no-store'
         return response
+
+    @app.route('/files/download-latest-all')
+    def download_latest_all():
+        from queue import Queue
+        from threading import Thread
+
+        configured = list(hosts())
+        if not configured:
+            abort(404)
+        clients = {}
+        files = []
+        try:
+            for host in configured:
+                client = connect(host)
+                clients[host] = client
+                sftp = client.open_sftp()
+                items = inventory(sftp)
+                if not items:
+                    sftp.close()
+                    raise FileNotFoundError('ไม่พบชุดสำรองที่สมบูรณ์บน ' + host)
+                latest = items[0]
+                remote = sftp.open(latest['folder'] + '/databases.sql.gz', 'rb')
+                files.append((host, latest['name'], remote, sftp))
+            queue = Queue(maxsize=8)
+            sentinel = object()
+
+            class QueueWriter:
+                def write(self, data):
+                    if data:
+                        queue.put(bytes(data))
+                    return len(data)
+                def flush(self): pass
+
+            def produce():
+                try:
+                    with zipfile.ZipFile(QueueWriter(), 'w', compression=zipfile.ZIP_STORED, allowZip64=True) as archive:
+                        for host, name, remote, _ in files:
+                            with archive.open(f'databases_{host}_{name}.sql.gz', 'w', force_zip64=True) as member:
+                                while True:
+                                    chunk = remote.read(262144)
+                                    if not chunk:
+                                        break
+                                    member.write(chunk)
+                except Exception as ex:
+                    queue.put(ex)
+                finally:
+                    queue.put(sentinel)
+
+            Thread(target=produce, daemon=True).start()
+
+            def chunks():
+                try:
+                    while True:
+                        part = queue.get()
+                        if part is sentinel:
+                            break
+                        if isinstance(part, Exception):
+                            app.logger.exception('Could not stream combined backup archive', exc_info=part)
+                            break
+                        yield part
+                finally:
+                    for _, _, remote, sftp in files:
+                        try: remote.close()
+                        except Exception: pass
+                        try: sftp.close()
+                        except Exception: pass
+                    for client in clients.values():
+                        try: client.close()
+                        except Exception: pass
+
+            response = Response(stream_with_context(chunks()), mimetype='application/zip')
+            response.headers['Content-Disposition'] = 'attachment; filename="hospital_backups_latest_all.zip"'
+            response.headers['Cache-Control'] = 'no-store'
+            return response
+        except Exception as ex:
+            for _, _, remote, sftp in files:
+                try: remote.close()
+                except Exception: pass
+                try: sftp.close()
+                except Exception: pass
+            for client in clients.values():
+                try: client.close()
+                except Exception: pass
+            app.logger.warning('Combined backup download unavailable: %s', ex)
+            abort(404, description=str(ex))
 
     @app.route('/schedule', methods=['GET','POST'])
     def schedule():
