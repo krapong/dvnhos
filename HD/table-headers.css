@@ -1,0 +1,20 @@
+/* Consistent, high-contrast table headings across screens and detail dialogs. */
+body{--table-heading:#185b98;--table-heading-alt:#2476b3;--table-heading-edge:#124c80}
+body[data-page="registry"]{--table-heading:#174e80;--table-heading-alt:#22699f}
+body[data-page="service"]{--table-heading:#1c609d;--table-heading-alt:#2676ae}
+body[data-page="anemia"],body[data-page="iron"]{--table-heading:#625198;--table-heading-alt:#7862a9;--table-heading-edge:#4f407e}
+body[data-page="mbd"],body[data-page="nutrition"]{--table-heading:#116b82;--table-heading-alt:#167b91;--table-heading-edge:#0d596e}
+table th{background:var(--table-heading)!important;color:#fff!important;font-size:12px;font-weight:700;line-height:1.6;padding:13px 12px;border-bottom:3px solid var(--table-heading-edge);border-right:1px solid #ffffff38;vertical-align:middle;letter-spacing:.1px}
+table th:nth-child(even){background:var(--table-heading-alt)!important}
+table th small,table th .muted{color:#fff!important;opacity:.9;font-size:10px;font-weight:400}
+table thead{box-shadow:0 3px 8px #123c531c}
+table thead th:first-child{border-top-left-radius:7px}table thead th:last-child{border-top-right-radius:7px;border-right:0}
+.tablewrap{border:1px solid #d0e1ef;border-radius:9px}
+table tbody tr:nth-child(even){background:#f4f8fd}
+table td{border-right:1px solid #e4edf5}table td:last-child{border-right:0}
+.lab-patient-matrix thead th:nth-child(-n+3){background:#174e80!important;border-bottom-color:#103b63}
+.lab-patient-matrix thead th:nth-child(2){background:#22699f!important}
+.lab-patient-matrix thead th:nth-child(3){border-right:3px solid #a6d8fa}
+.lab-patient-matrix thead th:first-child{background:#174e80!important;box-shadow:2px 0 6px #133d621c}
+.lab-patient-matrix thead th:nth-child(n+4){border-top:3px solid #a9d5f4}
+@media(max-width:760px){table th{padding:11px 10px;font-size:11px}}

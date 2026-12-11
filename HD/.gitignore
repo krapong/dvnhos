@@ -1,0 +1,46 @@
+# Secrets and local credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+.my.cnf
+*credentials*
+
+# Patient data, imports, exports, database dumps and runtime files
+*.xlsx
+*.xls
+*.csv
+*.tsv
+*.json
+*.jsonl
+*.ndjson
+*.sql.gz
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.bak
+*.log
+*.pid
+*private*.html
+HD_registry_comparison*.html
+HD_identification_sources*.html
+runtime/
+imports/
+exports/
+backups/
+snapshots/
+
+# Local tooling and notes
+__pycache__/
+*.pyc
+node_modules/
+vendor/
+.codex/
+.agents/
+CODEX_PROMPT.md
+.DS_Store
+Thumbs.db
